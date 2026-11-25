@@ -37,8 +37,8 @@ if(USE_MPI)
 endif()
 
 find_package(OpenMP REQUIRED COMPONENTS CXX)
-find_package(FFTW3 REQUIRED)
-find_library(FFTW3_LIB fftw3)
+#find_package(FFTW3 REQUIRED)
+#find_library(FFTW3_LIB fftw3)
 find_package(mrock 
     REQUIRED 
     COMPONENTS 
@@ -62,11 +62,10 @@ add_executable(hhg
 target_sources(hhg PRIVATE
     sources/HHG/GeneralMagnus.cpp
     sources/HHG/TimeIntegrationConfig.cpp
-    sources/HHG/GreensFunction.cpp
 )
 
 add_subdirectory(sources/HHG/Dispatch)
-add_subdirectory(sources/HHG/Fourier)
+#add_subdirectory(sources/HHG/Fourier)
 add_subdirectory(sources/HHG/Systems)
 add_subdirectory(sources/HHG/Laser)
 
@@ -77,7 +76,7 @@ endif()
 target_link_libraries(hhg 
     PRIVATE 
         Dispatch 
-        Fourier
+        #Fourier
         mrock::utility
         hhg_options
 )

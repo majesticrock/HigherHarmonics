@@ -15,10 +15,10 @@
 #include "HHG/Dispatch/DiracDispatcher.hpp"
 #include "HHG/Dispatch/HoneycombDispatcher.hpp"
 #include "HHG/Dispatch/PiFluxDispatcher.hpp"
-#include "HHG/Fourier/FFT.hpp"
-#include "HHG/Fourier/FourierIntegral.hpp"
-#include "HHG/Fourier/TrapezoidalFFT.hpp"
-#include "HHG/Fourier/WelchWindow.hpp"
+//#include "HHG/Fourier/FFT.hpp"
+//#include "HHG/Fourier/FourierIntegral.hpp"
+//#include "HHG/Fourier/TrapezoidalFFT.hpp"
+//#include "HHG/Fourier/WelchWindow.hpp"
 
 #include <mrock/info.h>
 #include <mrock/utility/InputFileReader.hpp>
@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
     if (rank != 0)
         return EXIT;
     /////////////////////////////////////////////////////////////////////
-
+/*
     high_resolution_clock::time_point begin = high_resolution_clock::now();
     std::cout << "Computing the Fourier transform..." << std::endl;
 
@@ -293,7 +293,7 @@ int main(int argc, char** argv) {
 
     high_resolution_clock::time_point end = high_resolution_clock::now();
     std::cout << "Runtime = " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count() << "[ms]"
-              << std::endl;
+              << std::endl;*/
 
     /**
      * Saving data
@@ -315,8 +315,8 @@ int main(int argc, char** argv) {
         {"n_laser_cycles", n_laser_cylces},
         {"n_measurements", dispatcher->time_config.n_measurements + int(laser_type != "continuous")},
         {"current_density_time", current_density_time_output},
-        {"current_density_frequency_real", current_density_frequency_real},
-        {"current_density_frequency_imag", current_density_frequency_imag},
+        //{"current_density_frequency_real", current_density_frequency_real},
+        //{"current_density_frequency_imag", current_density_frequency_imag},
         {"T", temperature},
         {"E_F", E_F},
         {"v_F", v_F},
@@ -326,7 +326,7 @@ int main(int argc, char** argv) {
         {"laser_type", laser_type},
         {"diagonal_relaxation_time", diagonal_relaxation_time},
         {"offdiagonal_relaxation_time", offdiagonal_relaxation_time},
-        {"frequencies", frequencies},
+        //{"frequencies", frequencies},
         {"zero_padding", zero_padding},
         {"system_type", system_type},
         {"n_z", n_z},
@@ -345,10 +345,11 @@ int main(int argc, char** argv) {
 
     // Debug output
     nlohmann::json debug_json = {{"time", mrock::utility::time_stamp()},
-                                 {"frequencies", frequencies},
-                                 {"time_evolutions", dispatcher->time_evolutions},
-                                 {"debug_fft_real", debug_fft_real},
-                                 {"debug_fft_imag", debug_fft_imag}};
+                                 //{"frequencies", frequencies},
+                                 {"time_evolutions", dispatcher->time_evolutions}
+                                 //,{"debug_fft_real", debug_fft_real},
+                                 //{"debug_fft_imag", debug_fft_imag}
+                                };
     mrock::utility::save_string(debug_json.dump(4), output_dir + "time_evolution.json.gz");
 
     return EXIT;
