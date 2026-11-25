@@ -560,7 +560,7 @@ std::vector<h_float> PiFlux::current_density_lattice_sum(
 
         nd_vector x_buffer = nd_vector::Zero(time_config.n_measurements + 1);
 
-        // Sum over the first quadrant; triagnle with corners [0, 0], [0, π], [π, 0],
+        // Sum over the first quadrant; triangle with corners [0, 0], [0, π], [π, 0],
         // exploiting σ^z(kx,ky,kz) = σ^z(-kx,ky,kz) = σ^z(kx,-ky,kz).
         // Weight: 1 at the axes/boundaries, 2 in the interior (each direction).
         for (int ix = 0; ix <= n_xy; ++ix) {
@@ -866,12 +866,9 @@ std::array<std::vector<h_float>, 2> PiFlux::current_per_energy(Laser::Laser cons
                                                                const int N) const {
     constexpr h_float energy_cut = 0.5 * sqrt_3;
 
-    const h_float dxy = pi / N;
-    const h_float dz = pi / N;
-
-    auto k_xy = [dxy](int x) { return x * dxy; };
-    auto k_z = [dz](int z) { return dz * z; };
-
+    const int n_xy = N / 2;
+    const h_float dk = pi / n_xy;
+    const h_float dkz = 2 * pi / N;
     const h_float time_step = time_config.measure_every();
 
     nd_vector rhos_buffer;
@@ -884,62 +881,46 @@ std::array<std::vector<h_float>, 2> PiFlux::current_per_energy(Laser::Laser cons
 #endif
 #pragma omp parallel for private(rhos_buffer) reduction(vec_plus : current_density_dirac, current_density_non_dirac) \
     schedule(dynamic)
-    for (int i = 0; i < N * N * N; ++i) {
-        PROGRESS_BAR_UPDATE(N * N * N);
+    for (int z = 0; z < N; ++z) {
+        PROGRESS_BAR_UPDATE(N);
 
-        const int z = i / (N * N);
-        const int y = (i / N) % N;
-        const int x = i % N;
+        const h_float kz = -pi + z * dkz;
+        momentum_type k;
+        k.update_z(kz);
 
-        momentum_type k(k_xy(x), k_xy(y), k_z(z));
-        if (is_zero(k.cos_x) && is_zero(k.cos_y) && k.cos_z < h_float{}) {
-            k.cos_x = std::abs(k.cos_z) * RESCUE_TRAFO;
-            k.cos_z *= (1. - 0.5 * RESCUE_TRAFO * RESCUE_TRAFO);
-        }
+        // Use the same symmetry-reduced triangular kx/ky sum as the total current.
+        for (int ix = 0; ix <= n_xy; ++ix) {
+            k.update_x(ix * dk);
+            const h_float wx = (ix == 0 || ix == n_xy) ? 1.0 : 2.0;
 
-        if (is_zero(k.cos_x) && is_zero(k.cos_y) && k.cos_z < h_float{}) {
-            k.cos_x = std::abs(k.cos_z) * RESCUE_TRAFO;
-            k.cos_z *= (1. - 0.5 * RESCUE_TRAFO * RESCUE_TRAFO);
-        }
-        __time_evolution__(rhos_buffer, laser, k, time_config);
+            for (int iy = 0; iy <= n_xy - ix; ++iy) {
+                k.update_y(iy * dk);
+                const h_float wy = (iy == 0 || iy == n_xy) ? 1.0 : 2.0;
 
-        for (int i = 0; i <= time_config.n_measurements; ++i) {
-            const h_float laser_value = laser->laser_function(i * time_step + time_config.t_begin);
-            const h_float instantaneous_energy = dispersion(k.shift_z(laser_value));
+                __time_evolution__(rhos_buffer, laser, k, time_config);
 
-            if (instantaneous_energy < energy_cut) {
-                current_density_dirac[i] += rhos_buffer(i) * std::sin(k.z - laser_value);
-            } else {
-                current_density_non_dirac[i] += rhos_buffer(i) * std::sin(k.z - laser_value);
-            }
-        }
+                for (int i = 0; i <= time_config.n_measurements; ++i) {
+                    const h_float laser_value = laser->laser_function(time_config.t_begin + i * time_step);
+                    const h_float instantaneous_energy = dispersion(k.shift_z(laser_value));
+                    const h_float contribution =
+                        wx * wy * rhos_buffer[i] * std::sin(kz - laser_value);
 
-        /*
-         *  -z
-         */
-        k.invert();
-        if (is_zero(k.cos_x) && is_zero(k.cos_y) && k.cos_z < h_float{}) {
-            k.cos_x = std::abs(k.cos_z) * RESCUE_TRAFO;
-            k.cos_z *= (1. - 0.5 * RESCUE_TRAFO * RESCUE_TRAFO);
-        }
-        __time_evolution__(rhos_buffer, laser, k, time_config);
-        for (int i = 0; i <= time_config.n_measurements; ++i) {
-            const h_float laser_value = laser->laser_function(i * time_step + time_config.t_begin);
-            const h_float instantaneous_energy = dispersion(k.shift_z(laser_value));
-
-            if (instantaneous_energy < energy_cut) {
-                current_density_dirac[i] += rhos_buffer(i) * std::sin(k.z - laser_value);
-            } else {
-                current_density_non_dirac[i] += rhos_buffer(i) * std::sin(k.z - laser_value);
+                    if (instantaneous_energy < energy_cut) {
+                        current_density_dirac[i] += contribution;
+                    } else {
+                        current_density_non_dirac[i] += contribution;
+                    }
+                }
             }
         }
     }
 
+    const h_float n_points = static_cast<h_float>(N) * n_xy * n_xy;
     for (auto& val : current_density_dirac) {
-        val /= N * N * N;
+        val /= n_points;
     }
     for (auto& val : current_density_non_dirac) {
-        val /= N * N * N;
+        val /= n_points;
     }
     return {current_density_dirac, current_density_non_dirac};
 }
