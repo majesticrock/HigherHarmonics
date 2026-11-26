@@ -85,7 +85,7 @@ namespace HHG::Systems {
             TimeIntegrationConfig const& time_config, const int N) const;
 
         std::array<std::vector<h_float>, 2> current_per_energy(Laser::Laser const * const laser, 
-            TimeIntegrationConfig const& time_config, const int N) const;
+            TimeIntegrationConfig const& time_config, const int rank, const int n_ranks, const int N) const;
 
         std::string info() const;
 

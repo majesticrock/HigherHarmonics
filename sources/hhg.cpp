@@ -175,45 +175,58 @@ int main(int argc, char** argv) {
         const int N_time = N;
         Dispatch::PiFluxDispatcher piflux_d(input, N_time, t0_offset);
 
-        const auto result = piflux_d.compute_split_current(n_z);
+        const auto result = piflux_d.compute_split_current(rank, n_ranks, n_z);
 
-        std::vector<HHG::h_float> laser_function(N_time + int(laser_type != "continuous"));
-        for (std::size_t i = 0U; i < laser_function.size(); i++) {
-            laser_function[i] =
-                piflux_d.laser->laser_function(piflux_d.time_config.t_begin + i * piflux_d.time_config.measure_every());
+#ifndef NO_MPI
+        std::array<std::vector<h_float>, 2> reduced_result{
+            std::vector<h_float>(result[0].size()), std::vector<h_float>(result[1].size())};
+        for (std::size_t i = 0; i < result.size(); ++i) {
+            MPI_Reduce(result[i].data(), reduced_result[i].data(), result[i].size(), MPI_DOUBLE, MPI_SUM, 0,
+                       MPI_COMM_WORLD);
         }
+#else
+        const auto& reduced_result = result;
+#endif
 
-        nlohmann::json data_json{
-            {"time", mrock::utility::time_stamp()},
-            {"N", N_time},
-            {"laser_function", laser_function},
-            {"t_begin", piflux_d.time_config.t_begin},
-            {"t_end", piflux_d.time_config.t_end},
-            {"n_laser_cycles", n_laser_cylces},
-            {"n_measurements", piflux_d.time_config.n_measurements + int(laser_type != "continuous")},
-            {"T", temperature},
-            {"E_F", E_F},
-            {"v_F", v_F},
-            {"band_width", band_width},
-            {"field_amplitude", E0},
-            {"photon_energy", piflux_d.laser->photon_energy},
-            {"laser_type", laser_type},
-            {"diagonal_relaxation_time", diagonal_relaxation_time},
-            {"offdiagonal_relaxation_time", offdiagonal_relaxation_time},
-            {"system_type", system_type},
-            {"n_z", n_z},
-            {"t0_offset", t0_offset},
-            {"dirac_current", result[0]},
-            {"non_dirac_current", result[1]}};
-        data_json.merge_patch(piflux_d.special_information());
+        if (rank == 0) {
+            std::vector<HHG::h_float> laser_function(N_time + int(laser_type != "continuous"));
+            for (std::size_t i = 0U; i < laser_function.size(); i++) {
+                laser_function[i] = piflux_d.laser->laser_function(
+                    piflux_d.time_config.t_begin + i * piflux_d.time_config.measure_every());
+            }
 
-        std::cout << "Saving data to " << output_dir << "/split_current.json.gz" << std::endl;
-        mrock::utility::save_string(data_json.dump(4), output_dir + "split_current.json.gz");
+            nlohmann::json data_json{
+                {"time", mrock::utility::time_stamp()},
+                {"N", N_time},
+                {"laser_function", laser_function},
+                {"t_begin", piflux_d.time_config.t_begin},
+                {"t_end", piflux_d.time_config.t_end},
+                {"n_laser_cycles", n_laser_cylces},
+                {"n_measurements", piflux_d.time_config.n_measurements + int(laser_type != "continuous")},
+                {"T", temperature},
+                {"E_F", E_F},
+                {"v_F", v_F},
+                {"band_width", band_width},
+                {"field_amplitude", E0},
+                {"photon_energy", piflux_d.laser->photon_energy},
+                {"laser_type", laser_type},
+                {"diagonal_relaxation_time", diagonal_relaxation_time},
+                {"offdiagonal_relaxation_time", offdiagonal_relaxation_time},
+                {"system_type", system_type},
+                {"n_z", n_z},
+                {"t0_offset", t0_offset},
+                {"dirac_current", reduced_result[0]},
+                {"non_dirac_current", reduced_result[1]}};
+            data_json.merge_patch(piflux_d.special_information());
 
-        // Generate metadata
-        nlohmann::json info_json = mrock::utility::generate_json<HigherHarmonics::info>("hhg_");
-        info_json.update(mrock::utility::generate_json<mrock::info>("mrock_"));
-        mrock::utility::save_string(info_json.dump(4), output_dir + "split_current_metadata.json.gz");
+            std::cout << "Saving data to " << output_dir << "/split_current.json.gz" << std::endl;
+            mrock::utility::save_string(data_json.dump(4), output_dir + "split_current.json.gz");
+
+            // Generate metadata
+            nlohmann::json info_json = mrock::utility::generate_json<HigherHarmonics::info>("hhg_");
+            info_json.update(mrock::utility::generate_json<mrock::info>("mrock_"));
+            mrock::utility::save_string(info_json.dump(4), output_dir + "split_current_metadata.json.gz");
+        }
     }
     if (split_current == "only")
         return EXIT;

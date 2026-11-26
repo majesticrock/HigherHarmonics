@@ -617,6 +617,8 @@ std::vector<OccupationContainer> ModifiedPiFlux::compute_occupation_numbers(Lase
 std::pair<std::vector<h_float>, std::vector<h_float>> ModifiedPiFlux::current_per_energy(
     Laser::Laser const* const laser,
     TimeIntegrationConfig const& time_config,
+    [[maybe_unused]] const int rank,
+    [[maybe_unused]] const int n_ranks,
     const int N) const {
     constexpr h_float energy_cut = 0.5 * sqrt_3;
 

@@ -163,12 +163,13 @@ std::vector<HHG::OccupationContainer> HHG::Dispatch::PiFluxDispatcher::track_occ
     return occupations;
 }
 
-std::array<std::vector<HHG::h_float>, 2> HHG::Dispatch::PiFluxDispatcher::compute_split_current(int N) const {
+std::array<std::vector<HHG::h_float>, 2> HHG::Dispatch::PiFluxDispatcher::compute_split_current(
+    int rank, int n_ranks, int N) const {
     std::chrono::high_resolution_clock::time_point begin = std::chrono::high_resolution_clock::now();
     std::cout << "Computing split current..." << std::endl;
 
     if (auto pi_flux_ptr = std::get_if<Systems::PiFlux>(&system)) {
-        auto result = pi_flux_ptr->current_per_energy(laser.get(), time_config, N);
+        auto result = pi_flux_ptr->current_per_energy(laser.get(), time_config, rank, n_ranks, N);
 
         std::chrono::high_resolution_clock::time_point end = std::chrono::high_resolution_clock::now();
         std::cout << "Runtime = " << std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count()

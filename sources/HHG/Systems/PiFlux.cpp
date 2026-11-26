@@ -863,6 +863,8 @@ std::vector<OccupationContainer> PiFlux::compute_occupation_numbers(Laser::Laser
 
 std::array<std::vector<h_float>, 2> PiFlux::current_per_energy(Laser::Laser const* const laser,
                                                                TimeIntegrationConfig const& time_config,
+                                                               [[maybe_unused]] const int rank,
+                                                               [[maybe_unused]] const int n_ranks,
                                                                const int N) const {
     constexpr h_float energy_cut = 0.5 * sqrt_3;
 
@@ -876,12 +878,19 @@ std::array<std::vector<h_float>, 2> PiFlux::current_per_energy(Laser::Laser cons
     std::vector<h_float> current_density_non_dirac(time_config.n_measurements + 1, h_float{});
     std::vector<h_float> current_density_dirac(time_config.n_measurements + 1, h_float{});
 
-#ifndef MROCK_CL1_CASCADE
+#ifdef NO_MPI
     std::vector<int> progresses(omp_get_max_threads(), int{});
-#endif
 #pragma omp parallel for private(rhos_buffer) reduction(vec_plus : current_density_dirac, current_density_non_dirac) \
     schedule(dynamic)
     for (int z = 0; z < N; ++z) {
+#else
+    int jobs_per_rank = N / n_ranks;
+    if (jobs_per_rank * n_ranks < N)
+        ++jobs_per_rank;
+    const int this_rank_min_z = rank * jobs_per_rank;
+    const int this_rank_max_z = std::min(this_rank_min_z + jobs_per_rank, N);
+    for (int z = this_rank_min_z; z < this_rank_max_z; ++z) {
+#endif
         PROGRESS_BAR_UPDATE(N);
 
         const h_float kz = -pi + z * dkz;
