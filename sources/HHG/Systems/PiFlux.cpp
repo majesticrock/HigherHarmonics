@@ -450,7 +450,7 @@ h_float PiFlux::occupation_a(const momentum_type& k) const {
 }
 
 h_float PiFlux::occupation_b(const momentum_type& k) const {
-    return fermi_function(2 * hopping_element * dispersion(k) - E_F, beta);
+    return fermi_function(-2 * hopping_element * dispersion(k) - E_F, beta);
 }
 
 h_float PiFlux::alpha(const momentum_type& k, h_float t, Laser::Laser const* const laser) const {

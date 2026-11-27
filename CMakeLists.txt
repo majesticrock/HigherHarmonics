@@ -23,7 +23,7 @@ endif()
 # Library specifics
 #
 
-if(${CMAKE_BUILD_TYPE} STREQUAL "Debug")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" OR CMAKE_BUILD_TYPE STREQUAL "NO_MPI")
     set(USE_MPI OFF)
 else()
     option(USE_MPI
